@@ -115,6 +115,9 @@ let editorExercises  = [];
 // Exercise picker callback
 let pickerCallback = null;
 
+// Currently open swipe-to-delete row
+let openSwipeRow = null;
+
 // ============================================================
 // STORAGE
 // ============================================================
@@ -629,20 +632,12 @@ function renderActiveWorkout() {
         <div class="aw-exercise-header">
           <h3 class="aw-exercise-name">${ex.exerciseName}</h3>
         </div>
-        <table class="sets-table">
-          <thead>
-            <tr>
-              <th>Set</th>
-              <th>Previous</th>
-              <th>lbs</th>
-              <th>Reps</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody id="aw-sets-${exIdx}">
-            ${buildSetRows(ex, exIdx)}
-          </tbody>
-        </table>
+        <div class="sets-header-row">
+          <span>Set</span><span>Previous</span><span>lbs</span><span>Reps</span><span></span>
+        </div>
+        <div class="sets-body" id="aw-sets-${exIdx}">
+          ${buildSetRows(ex, exIdx)}
+        </div>
         <div class="aw-exercise-footer">
           <button class="btn-add-set" onclick="addSet(${exIdx})">
             + Add Set (${formatDuration(ex.restSeconds)})
@@ -652,36 +647,48 @@ function renderActiveWorkout() {
   });
 
   document.getElementById('active-workout-content').innerHTML = html;
+
+  // Init swipe-to-delete on all set bodies
+  aw.exercises.forEach((_, exIdx) => {
+    const body = document.getElementById(`aw-sets-${exIdx}`);
+    if (body) initSwipeToDelete(body);
+  });
+
+  // Close any open swipe row when tapping the content area
+  document.getElementById('active-workout-content').addEventListener('touchstart', e => {
+    if (openSwipeRow && !openSwipeRow.contains(e.target)) closeSwipeRow(openSwipeRow);
+  }, { passive: true });
 }
 
 function buildSetRows(ex, exIdx) {
   return ex.sets.map((set, si) => {
     const lastSet = ex.lastData?.sets?.[si];
     const prevTxt = lastSet
-      ? (lastSet.weight > 0 ? `${lastSet.weight} lb × ${lastSet.reps}` : `${lastSet.reps} reps`)
+      ? (lastSet.weight > 0 ? `${lastSet.weight}×${lastSet.reps}` : `${lastSet.reps} reps`)
       : '—';
 
     return `
-      <tr class="set-row${set.completed ? ' set-completed' : ''}" id="aw-set-${exIdx}-${si}">
-        <td class="set-num">${si + 1}</td>
-        <td class="set-prev">${prevTxt}</td>
-        <td class="set-input-cell">
+      <div class="set-row-wrap" id="aw-set-wrap-${exIdx}-${si}">
+        <div class="set-delete-bg">
+          <button class="set-delete-btn" onclick="deleteSet(${exIdx},${si})" aria-label="Delete set">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
+          </button>
+        </div>
+        <div class="set-row-content${set.completed ? ' set-completed' : ''}" id="aw-set-${exIdx}-${si}">
+          <span class="set-num">${si + 1}</span>
+          <span class="set-prev">${prevTxt}</span>
           <input type="number" class="set-input" value="${set.weight || ''}"
             placeholder="0" min="0" step="2.5" inputmode="decimal"
             onchange="updateSetWeight(${exIdx},${si},this.value)">
-        </td>
-        <td class="set-input-cell">
           <input type="number" class="set-input" value="${set.reps}"
             min="1" inputmode="numeric"
             onchange="updateSetReps(${exIdx},${si},this.value)">
-        </td>
-        <td class="set-check-cell">
           <button class="set-check${set.completed ? ' checked' : ''}"
             onclick="toggleSet(${exIdx},${si})" aria-label="Complete set">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
           </button>
-        </td>
-      </tr>`;
+        </div>
+      </div>`;
   }).join('');
 }
 
@@ -713,6 +720,7 @@ function toggleSet(exIdx, si) {
   const set = state.activeWorkout.exercises[exIdx].sets[si];
   set.completed = !set.completed;
 
+  // id is on the inner content div
   const row = document.getElementById(`aw-set-${exIdx}-${si}`);
   if (!row) return;
 
@@ -735,7 +743,107 @@ function addSet(exIdx) {
     completed: false,
   });
   const tbody = document.getElementById(`aw-sets-${exIdx}`);
-  if (tbody) tbody.innerHTML = buildSetRows(ex, exIdx);
+  if (tbody) {
+    tbody.innerHTML = buildSetRows(ex, exIdx);
+    initSwipeToDelete(tbody);
+  }
+}
+
+// ============================================================
+// DELETE SET
+// ============================================================
+
+function deleteSet(exIdx, si) {
+  state.activeWorkout.exercises[exIdx].sets.splice(si, 1);
+  openSwipeRow = null;
+  const body = document.getElementById(`aw-sets-${exIdx}`);
+  if (body) {
+    body.innerHTML = buildSetRows(state.activeWorkout.exercises[exIdx], exIdx);
+    initSwipeToDelete(body);
+  }
+}
+
+// ============================================================
+// SWIPE TO DELETE
+// ============================================================
+
+const SWIPE_REVEAL_W = 72;
+const SWIPE_THRESHOLD = 44;
+
+function closeSwipeRow(wrap) {
+  if (!wrap) return;
+  const content = wrap.querySelector('.set-row-content');
+  if (content) {
+    content.style.transition = 'transform 0.22s cubic-bezier(0.32, 0.72, 0, 1)';
+    content.style.transform  = 'translateX(0)';
+  }
+  if (openSwipeRow === wrap) openSwipeRow = null;
+}
+
+function initSwipeToDelete(container) {
+  if (!container) return;
+  container.querySelectorAll('.set-row-wrap').forEach(wrap => {
+    let startX = 0, startY = 0, tracking = false, startedOpen = false;
+
+    wrap.addEventListener('touchstart', e => {
+      startX      = e.touches[0].clientX;
+      startY      = e.touches[0].clientY;
+      tracking    = true;
+      startedOpen = (openSwipeRow === wrap);
+    }, { passive: true });
+
+    wrap.addEventListener('touchmove', e => {
+      if (!tracking) return;
+      const dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+
+      // Let vertical scroll win
+      if (Math.abs(dy) > Math.abs(dx) + 4) { tracking = false; return; }
+
+      const content = wrap.querySelector('.set-row-content');
+      if (!content) return;
+      content.style.transition = 'none';
+
+      if (startedOpen) {
+        // Swiping right to close from open state
+        const offset = Math.min(0, dx - SWIPE_REVEAL_W);
+        content.style.transform = `translateX(${offset}px)`;
+      } else {
+        // Swiping left to open
+        if (dx > 0) return;
+        const offset = Math.max(dx, -SWIPE_REVEAL_W);
+        content.style.transform = `translateX(${offset}px)`;
+      }
+    }, { passive: true });
+
+    wrap.addEventListener('touchend', e => {
+      if (!tracking) return;
+      tracking = false;
+      const endX = e.changedTouches[0].clientX;
+      const dx   = endX - startX;
+      const content = wrap.querySelector('.set-row-content');
+      if (!content) return;
+      content.style.transition = 'transform 0.22s cubic-bezier(0.32, 0.72, 0, 1)';
+
+      if (startedOpen) {
+        // Close if swiped back right enough
+        if (dx > SWIPE_THRESHOLD / 2) {
+          closeSwipeRow(wrap);
+        } else {
+          content.style.transform = `translateX(-${SWIPE_REVEAL_W}px)`;
+        }
+      } else {
+        if (dx < -SWIPE_THRESHOLD) {
+          // Close any other open row first
+          if (openSwipeRow && openSwipeRow !== wrap) closeSwipeRow(openSwipeRow);
+          content.style.transform = `translateX(-${SWIPE_REVEAL_W}px)`;
+          openSwipeRow = wrap;
+        } else {
+          content.style.transform = 'translateX(0)';
+        }
+      }
+    });
+  });
 }
 
 // ============================================================
