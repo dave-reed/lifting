@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Lift">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+  <title>Lift</title>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== VIEW: WORKOUTS ===== -->
+  <div id="view-workouts" class="view active">
+    <header class="header">
+      <h1>Workouts</h1>
+      <button class="btn-icon" id="btn-add-workout" aria-label="Add workout">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+    </header>
+    <div class="scroll-content" id="workouts-list"></div>
+  </div>
+
+  <!-- ===== VIEW: HISTORY ===== -->
+  <div id="view-history" class="view">
+    <header class="header">
+      <h1>History</h1>
+    </header>
+    <div class="scroll-content" id="history-list"></div>
+  </div>
+
+  <!-- ===== VIEW: EXERCISES ===== -->
+  <div id="view-exercises" class="view">
+    <header class="header">
+      <h1>Exercises</h1>
+      <button class="btn-icon" id="btn-add-exercise" aria-label="Add exercise">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+    </header>
+    <div class="scroll-content" id="exercises-list"></div>
+  </div>
+
+  <!-- ===== ACTIVE WORKOUT OVERLAY ===== -->
+  <div id="view-active-workout" class="view-overlay hidden">
+    <div class="aw-top-bar">
+      <button class="btn-text-muted" id="btn-cancel-workout">Cancel</button>
+      <span class="aw-elapsed" id="workout-elapsed">0:00</span>
+      <button class="btn-finish" id="btn-finish-workout">Finish</button>
+    </div>
+    <div class="scroll-content" id="active-workout-content"></div>
+  </div>
+
+  <!-- ===== BOTTOM NAV ===== -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-view="workouts">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span>Workouts</span>
+    </button>
+    <button class="nav-item" data-view="history">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <span>History</span>
+    </button>
+    <button class="nav-item" data-view="exercises">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5h11M6.5 12h11M6.5 17.5h11M3 6.5h.5M3 12h.5M3 17.5h.5"/></svg>
+      <span>Exercises</span>
+    </button>
+  </nav>
+
+</div><!-- #app -->
+
+<!-- ===== MODAL BACKDROP ===== -->
+<div id="modal-backdrop" class="hidden"></div>
+
+<!-- ===== MODAL: WORKOUT DETAIL (bottom sheet) ===== -->
+<div id="modal-workout-detail" class="modal sheet hidden">
+  <div class="sheet-handle"></div>
+  <div class="modal-header">
+    <button class="btn-icon btn-close" id="btn-close-detail" aria-label="Close">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <div class="modal-header-center">
+      <h2 id="detail-workout-name"></h2>
+      <p class="text-muted" id="detail-last-performed"></p>
+    </div>
+    <button class="btn-text-accent" id="btn-edit-workout-detail">Edit</button>
+  </div>
+  <div class="modal-body" id="detail-exercises-list"></div>
+  <div class="modal-footer">
+    <button class="btn-primary btn-full" id="btn-start-workout">Start Workout</button>
+  </div>
+</div>
+
+<!-- ===== MODAL: EDIT WORKOUT (full screen) ===== -->
+<div id="modal-edit-workout" class="modal fullscreen hidden">
+  <div class="fullscreen-header">
+    <button class="btn-text-muted" id="btn-cancel-edit">Cancel</button>
+    <h2 id="editor-title">New Workout</h2>
+    <button class="btn-text-accent bold" id="btn-save-workout">Save</button>
+  </div>
+  <div class="scroll-content">
+    <div class="form-group">
+      <label class="form-label">Workout Name</label>
+      <input type="text" id="editor-workout-name" class="form-input" placeholder="e.g. Push Day" autocomplete="off">
+    </div>
+    <div class="section-title-row">
+      <span class="section-title">Exercises</span>
+    </div>
+    <div id="editor-exercises-list"></div>
+    <button class="btn-add-exercise-row" id="btn-add-exercise-to-workout">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Add Exercise
+    </button>
+    <!-- Delete button only shown when editing -->
+    <div id="editor-delete-section" class="hidden" style="margin-top:24px; padding: 0 16px 32px;">
+      <button class="btn-danger btn-full" id="btn-delete-workout">Delete Workout</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: EXERCISE PICKER ===== -->
+<div id="modal-exercise-picker" class="modal fullscreen hidden">
+  <div class="fullscreen-header">
+    <button class="btn-text-muted" id="btn-close-picker">Cancel</button>
+    <h2>Select Exercise</h2>
+    <span></span>
+  </div>
+  <div class="search-bar-wrap">
+    <div class="search-bar">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="search" id="exercise-picker-search" placeholder="Search exercises..." autocomplete="off">
+    </div>
+  </div>
+  <div class="scroll-content" id="exercise-picker-list"></div>
+</div>
+
+<!-- ===== MODAL: EXERCISE EDITOR ===== -->
+<div id="modal-exercise-editor" class="modal sheet hidden">
+  <div class="sheet-handle"></div>
+  <div class="modal-header">
+    <button class="btn-text-muted" id="btn-cancel-exercise">Cancel</button>
+    <h2 id="exercise-editor-title">New Exercise</h2>
+    <button class="btn-text-accent bold" id="btn-save-exercise">Save</button>
+  </div>
+  <div class="modal-body">
+    <input type="hidden" id="exercise-editor-id">
+    <div class="form-group">
+      <label class="form-label">Name</label>
+      <input type="text" id="exercise-editor-name" class="form-input" placeholder="e.g. Bench Press (Barbell)" autocomplete="off">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Category</label>
+      <select id="exercise-editor-category" class="form-input">
+        <option value="">Select category...</option>
+        <option value="Back">Back</option>
+        <option value="Chest">Chest</option>
+        <option value="Legs">Legs</option>
+        <option value="Shoulders">Shoulders</option>
+        <option value="Arms">Arms</option>
+        <option value="Core">Core</option>
+        <option value="Cardio">Cardio</option>
+        <option value="Other">Other</option>
+      </select>
+    </div>
+    <div id="exercise-delete-section" class="hidden" style="margin-top:8px;">
+      <button class="btn-danger btn-full" id="btn-delete-exercise">Delete Exercise</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: SESSION DETAIL ===== -->
+<div id="modal-session-detail" class="modal sheet hidden">
+  <div class="sheet-handle"></div>
+  <div class="modal-header">
+    <button class="btn-icon btn-close" id="btn-close-session" aria-label="Close">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <div class="modal-header-center">
+      <h2 id="session-detail-title"></h2>
+      <p class="text-muted" id="session-detail-date"></p>
+    </div>
+    <span class="text-muted" id="session-detail-duration"></span>
+  </div>
+  <div class="modal-body" id="session-detail-body"></div>
+</div>
+
+<!-- ===== MODAL: ACTION SHEET ===== -->
+<div id="modal-action-sheet" class="modal action-sheet hidden">
+  <div class="sheet-handle"></div>
+  <div id="action-sheet-body"></div>
+  <button class="action-sheet-cancel" id="btn-close-action-sheet">Cancel</button>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
